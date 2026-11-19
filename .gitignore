@@ -1,0 +1,50 @@
+# Credentials and private configuration
+.env
+.env.*
+!.env.example
+config.json
+**/auth.json
+**/secrets/
+**/provider-secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Installed dependencies and generated Docker build inputs
+node_modules/
+.venv/
+isolation/pi-runtime/
+isolation/pi-config/
+isolation/skills/
+pi-agent/
+installer-cache/
+
+# Bot state, documents, sockets, and deployment records
+state/
+workspaces/
+pi-workspace/
+pi-exchange/
+isolation/rpc/
+deployments/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.sock
+*.log
+
+# Browser state and local caches
+.playwright/
+.playwright-cli/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+
+# User documents and screenshots
+*.pdf
+*.pptx
+*.jpeg
+*.jpg
+*.png

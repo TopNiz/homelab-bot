@@ -1,0 +1,84 @@
+name: homelab-bot-pi
+
+x-security: &security
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+  restart: unless-stopped
+  pids_limit: 64
+  logging:
+    driver: json-file
+    options:
+      max-size: "2m"
+      max-file: "2"
+
+services:
+  provider:
+    <<: *security
+    image: homelab-bot-pi-provider:1.5.0-documents
+    build:
+      context: .
+      target: provider
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?A digest-pinned Node image is required}
+    networks: [provider-egress]
+    mem_limit: 256m
+    cpus: 0.25
+    volumes:
+      - provider-socket:/run/provider
+      - provider-secrets:/run/provider-secrets:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    healthcheck:
+      test: [CMD, node, -e, "require('node:http').get({socketPath:'/run/provider/api.sock',path:'/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  pi:
+    <<: *security
+    image: homelab-bot-pi-runtime:1.5.0-documents
+    build:
+      context: .
+      target: runtime
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?A digest-pinned Node image is required}
+    network_mode: none
+    mem_limit: 768m
+    cpus: 0.5
+    pids_limit: 128
+    depends_on:
+      provider:
+        condition: service_healthy
+    volumes:
+      - workspace:/workspace
+      - type: bind
+        source: ../workspaces
+        target: /workspaces
+        bind:
+          create_host_path: false
+      - provider-socket:/run/provider:ro
+      - type: bind
+        source: ./rpc
+        target: /run/pi-rpc
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+      - /state:rw,noexec,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=0700
+    healthcheck:
+      test: [CMD, node, -e, "if(!require('node:fs').existsSync('/run/pi-rpc/pi.sock'))process.exit(1);require('node:http').get('http://127.0.0.1:8787/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  provider-egress:
+    driver: bridge
+
+volumes:
+  workspace:
+  provider-socket:
+  provider-secrets:

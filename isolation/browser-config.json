@@ -1,0 +1,17 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "executablePath": "/usr/bin/chromium",
+      "headless": true,
+      "chromiumSandbox": true,
+      "proxy": {
+        "server": "http://127.0.0.1:8788"
+      },
+      "args": ["--disable-quic", "--disable-background-networking"]
+    },
+    "contextOptions": {
+      "viewport": { "width": 1280, "height": 900 }
+    }
+  }
+}
