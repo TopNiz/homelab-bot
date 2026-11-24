@@ -494,7 +494,7 @@ function fakeExchange() {
         const file = entry && documents.get(pathOf(state.base, 'downloaded', entry.name));
         if (!file || createHash('sha256').update(file.data).digest('hex') !== entry.sha256) return { ok: true, cached: null };
         entry.messageIds = [...new Set([...entry.messageIds, ...messageIds])];
-        return { ok: true, cached: { name: entry.name, size: file.data.length } };
+        return { ok: true, cached: { name: entry.name, size: file.data.length, sha256: entry.sha256 } };
       }
       if (op === 'attachment_put') {
         const buffer = Buffer.from(data, 'base64');
@@ -504,7 +504,7 @@ function fakeExchange() {
         if (previous && !previous.data.equals(buffer)) candidate = attachmentFileName(name, fileId, sha256.slice(0, 12));
         if (!documents.has(pathOf(state.base, 'downloaded', candidate))) documents.set(pathOf(state.base, 'downloaded', candidate), { data: buffer, mtimeMs: ++clock });
         attachments.set(`${state.base}|${fileId}`, { name: candidate, sha256, messageIds });
-        return { ok: true, name: candidate, size: buffer.length };
+        return { ok: true, name: candidate, size: buffer.length, sha256 };
       }
       if (op === 'put') {
         const index = name.lastIndexOf('.');
@@ -560,6 +560,27 @@ using('current message attachments are copied into the room folder and described
   assert.equal(state.downloads.length, 1);
   assert.equal(exchange.states.has(key), false);
   assert.ok(exchange.documents.has('/workspaces/test-room/general|downloaded|report__file-1.pdf'));
+});
+
+using('a later request collects a captionless file without answering the file-only message', async ({ state, worker }) => {
+  const exchange = fakeExchange();
+  const attachment = message('file-only-source', '', {
+    mentions: [], files: [{ _id: 'upload-empty', name: 'report.pdf', type: 'application/pdf', size: 8 }],
+  });
+  const current = message('file-only-follow-up', '@botty summarize the earlier file', { ts: '2026-01-01T00:00:02.000Z' });
+  state.messages = [attachment, current];
+  let resources;
+  const ai = { async reply(prompt, context, files) { resources = files; return 'Summary'; } };
+  const w = worker({ ai, exchange: { client: exchange } });
+  await w.processMessage(room, attachment);
+  assert.equal(state.replies.size, 0);
+  assert.equal(resources, undefined);
+  await w.processMessage(room, current);
+  assert.equal(resources.files.length, 1);
+  assert.equal(resources.files[0].fileId, 'upload-empty');
+  assert.deepEqual(resources.files[0].messageIds, ['file-only-source']);
+  assert.equal(resources.files[0].origin, 'history');
+  assert.equal(state.downloads.length, 1);
 });
 
 using('follow-up requests reuse prior attachments after per-request exchange state is cleaned', async ({ state, worker }) => {

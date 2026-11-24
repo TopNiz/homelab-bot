@@ -1,0 +1,4 @@
+{
+  "Layout_Sidenav_Footer": "<a href=\"/home\"><img src=\"assets/logo.png\" alt=\"Home\" /></a>",
+  "Layout_Sidenav_Footer_Dark": "<a href=\"/home\"><img src=\"assets/logo_dark.png\" alt=\"Home\" /></a>"
+}

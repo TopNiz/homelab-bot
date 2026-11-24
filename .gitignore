@@ -14,9 +14,9 @@ config.json
 # Installed dependencies and generated Docker build inputs
 node_modules/
 .venv/
-isolation/pi-runtime/
-isolation/pi-config/
-isolation/skills/
+bot/isolation/pi-runtime/
+bot/isolation/pi-config/
+bot/isolation/skills/
 pi-agent/
 installer-cache/
 
@@ -25,7 +25,7 @@ state/
 workspaces/
 pi-workspace/
 pi-exchange/
-isolation/rpc/
+bot/isolation/rpc/
 deployments/
 *.sqlite
 *.sqlite-*
@@ -33,6 +33,9 @@ deployments/
 *.db-*
 *.sock
 *.log
+
+# Local design rollback copies
+design/backups/
 
 # Browser state and local caches
 .playwright/

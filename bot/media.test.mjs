@@ -39,7 +39,7 @@ function fakeExchange() {
         const file = entry && documents.get(pathOf(state.base, 'downloaded', entry.name));
         if (!file || createHash('sha256').update(file.data).digest('hex') !== entry.sha256) return { ok: true, cached: null };
         entry.messageIds = [...new Set([...entry.messageIds, ...messageIds])];
-        return { ok: true, cached: { name: entry.name, size: file.data.length } };
+        return { ok: true, cached: { name: entry.name, size: file.data.length, sha256: entry.sha256 } };
       }
       if (op === 'attachment_put') {
         const buffer = Buffer.from(data, 'base64');
@@ -49,7 +49,7 @@ function fakeExchange() {
         if (previous && !previous.data.equals(buffer)) candidate = attachmentFileName(name, fileId, sha256.slice(0, 12));
         if (!documents.has(pathOf(state.base, 'downloaded', candidate))) documents.set(pathOf(state.base, 'downloaded', candidate), { data: buffer, mtimeMs: ++clock });
         attachments.set(`${state.base}|${fileId}`, { name: candidate, sha256, messageIds });
-        return { ok: true, name: candidate, size: buffer.length };
+        return { ok: true, name: candidate, size: buffer.length, sha256 };
       }
       if (op === 'put') {
         const extensionIndex = name.lastIndexOf('.');
@@ -157,6 +157,62 @@ test('different uploads with the same name use their own stable file IDs', async
     });
     assert.equal(result.files[0].name, `report__${id}.pdf`);
   }
+});
+
+test('identical uploads keep separate IDs and workspace files and report matching contents', async () => {
+  const exchange = fakeExchange();
+  const api = downloadApi(Buffer.from('same contents'));
+  const messages = [{ _id: 'source', files: [
+    { _id: 'one', name: 'report.txt' }, { _id: 'two', name: 'report.txt' },
+  ] }];
+  const collect = async (key) => {
+    const { base } = await exchange.request({ op: 'prepare', key, room: 'room', thread: 'general' });
+    return collectAttachments({ api, origin: api.origin, messages, currentId: 'source', exchange, key, containerBase: `${base}/downloaded` });
+  };
+  const first = await collect('first');
+  assert.deepEqual(first.files.map((file) => file.fileId), ['one', 'two']);
+  assert.notEqual(first.files[0].path, first.files[1].path);
+  assert.deepEqual(first.files.map((file) => file.identicalToFileIds), [['two'], ['one']]);
+  assert.equal(exchange.documents.size, 2);
+  assert.equal(api.calls.length, 2);
+  await exchange.request({ op: 'clean', key: 'first' });
+  const cached = await collect('next');
+  assert.ok(cached.files.every((file) => file.cached));
+  assert.deepEqual(cached.files.map((file) => file.identicalToFileIds), [['two'], ['one']]);
+  assert.equal(exchange.documents.size, 2);
+  assert.equal(api.calls.length, 2);
+});
+
+test('matching-content reports do not rely on names or compare files outside the current selection', async () => {
+  const exchange = fakeExchange();
+  const api = downloadApi(Buffer.from('same contents'));
+  const { base } = await exchange.request({ op: 'prepare', key: 'test', room: 'room', thread: 'general' });
+  const options = { api, origin: api.origin, currentId: 'source', exchange, key: 'test', containerBase: `${base}/downloaded`,
+    messages: [{ _id: 'source', files: [{ _id: 'one', name: 'first.txt' }, { _id: 'two', name: 'second.txt' }] }] };
+  const both = await collectAttachments(options);
+  assert.deepEqual(both.files[0].identicalToFileIds, ['two']);
+  const limited = await collectAttachments({ ...options, limits: { maxFiles: 1 } });
+  assert.equal(limited.files[0].identicalToFileIds, undefined);
+  const other = await exchange.request({ op: 'prepare', key: 'other', room: 'other-room', thread: 'general' });
+  const isolated = await collectAttachments({ ...options, key: 'other', containerBase: `${other.base}/downloaded`,
+    messages: [{ _id: 'source', files: [{ _id: 'two', name: 'second.txt' }] }] });
+  assert.equal(isolated.files[0].identicalToFileIds, undefined);
+});
+
+test('same-name same-size files with different contents are not reported as identical', async () => {
+  const exchange = fakeExchange();
+  const api = downloadApi(Buffer.from('aaaa'));
+  const download = api.download.bind(api);
+  api.download = async (path, options) => {
+    const result = await download(path, options);
+    return { ...result, stream: Readable.from([Buffer.from(path.includes('/one/') ? 'aaaa' : 'bbbb')]) };
+  };
+  const { base } = await exchange.request({ op: 'prepare', key: 'test', room: 'room', thread: 'general' });
+  const result = await collectAttachments({ api, origin: api.origin, currentId: 'source', exchange, key: 'test', containerBase: `${base}/downloaded`,
+    messages: [{ _id: 'source', files: [{ _id: 'one', name: 'report.txt' }, { _id: 'two', name: 'report.txt' }] }] });
+  assert.equal(result.files.length, 2);
+  assert.ok(result.files.every((file) => !file.identicalToFileIds));
+  assert.equal(exchange.documents.size, 2);
 });
 
 test('reordered history and new requests reuse downloads and retain source message IDs', async () => {

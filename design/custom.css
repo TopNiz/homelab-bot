@@ -1,0 +1,188 @@
+/* chain-it-chat:start */
+
+/* Rocket.Chat 8.9 / Fuselage 0.94 semantic palette. */
+
+:root {
+  --chainit-deep: #4A0D1B;
+  --chainit-primary: #7A1A2E;
+  --chainit-bright: #A71D31;
+  --chainit-white: #FFFFFF;
+  --chainit-ivory: #F7F5F3;
+  --chainit-ink: #1A1A1A;
+  --chainit-muted: #8A7F83;
+  --chainit-copy: #655B5E;
+  --chainit-line: #DCD3D3;
+  --chainit-rose: #E8B4B0;
+  --chainit-pale: #F2C4C0;
+  --chainit-panel: #EEE8E5;
+  --body-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+:root, .rcx-content--main, .rcx-tile, .rcx-sidebar--main, .rcx-sidebar-rail, .rcx-sidepanel, .rcx-navbar {
+  --rcx-color-button-background-primary-default: #7A1A2E !important;
+  --rcx-color-button-background-primary-hover: #A71D31 !important;
+  --rcx-color-button-background-primary-press: #4A0D1B !important;
+  --rcx-color-button-background-primary-focus: #7A1A2E !important;
+  --rcx-color-button-background-primary-keyfocus: #7A1A2E !important;
+  --rcx-color-button-font-on-primary: #FFFFFF !important;
+  --rcx-color-shadow-highlight: #F2C4C0 !important;
+  --primary-action-color: #7A1A2E !important;
+}
+
+
+:root {
+  --rcx-color-surface-light: #FFFFFF !important;
+  --rcx-color-surface-tint: #F7F5F3 !important;
+  --rcx-color-surface-room: #FFFFFF !important;
+  --rcx-color-surface-neutral: #EEE8E5 !important;
+  --rcx-color-surface-hover: #EEE8E5 !important;
+  --rcx-color-surface-selected: #F2C4C0 !important;
+  --rcx-color-font-default: #1A1A1A !important;
+  --rcx-color-font-titles-labels: #4A0D1B !important;
+  --rcx-color-font-secondary-info: #655B5E !important;
+  --rcx-color-font-hint: #655B5E !important;
+  --rcx-color-font-info: #7A1A2E !important;
+  --rcx-color-stroke-extra-light: #DCD3D3 !important;
+  --rcx-color-stroke-light: #DCD3D3 !important;
+  --rcx-color-stroke-highlight: #A71D31 !important;
+}
+
+
+@media (prefers-color-scheme: dark) {
+:root {
+  --rcx-color-surface-light: #1A1A1A !important;
+  --rcx-color-surface-tint: #1A1A1A !important;
+  --rcx-color-surface-room: #1A1A1A !important;
+  --rcx-color-surface-neutral: #4A0D1B !important;
+  --rcx-color-surface-hover: #4A0D1B !important;
+  --rcx-color-surface-selected: #7A1A2E !important;
+  --rcx-color-font-default: #F7F5F3 !important;
+  --rcx-color-font-titles-labels: #FFFFFF !important;
+  --rcx-color-font-secondary-info: #E8B4B0 !important;
+  --rcx-color-font-hint: #E8B4B0 !important;
+  --rcx-color-font-info: #E8B4B0 !important;
+  --rcx-color-stroke-extra-light: #8A7F83 !important;
+  --rcx-color-stroke-light: #8A7F83 !important;
+  --rcx-color-stroke-highlight: #E8B4B0 !important;
+  --primary-action-color: #E8B4B0 !important;
+}
+}
+
+/* Respect the explicit user theme, not just the operating-system theme. */
+
+:root:has(#main-palette-light) :is(.rcx-content--main, .rcx-tile) {
+  --rcx-color-surface-light: #FFFFFF !important;
+  --rcx-color-surface-tint: #F7F5F3 !important;
+  --rcx-color-surface-room: #FFFFFF !important;
+  --rcx-color-surface-neutral: #EEE8E5 !important;
+  --rcx-color-surface-hover: #EEE8E5 !important;
+  --rcx-color-surface-selected: #F2C4C0 !important;
+  --rcx-color-font-default: #1A1A1A !important;
+  --rcx-color-font-titles-labels: #4A0D1B !important;
+  --rcx-color-font-secondary-info: #655B5E !important;
+  --rcx-color-font-hint: #655B5E !important;
+  --rcx-color-font-info: #7A1A2E !important;
+  --rcx-color-stroke-extra-light: #DCD3D3 !important;
+  --rcx-color-stroke-light: #DCD3D3 !important;
+  --rcx-color-stroke-highlight: #A71D31 !important;
+}
+
+
+:root:has(#main-palette-dark) :is(.rcx-content--main, .rcx-tile) {
+  --rcx-color-surface-light: #1A1A1A !important;
+  --rcx-color-surface-tint: #1A1A1A !important;
+  --rcx-color-surface-room: #1A1A1A !important;
+  --rcx-color-surface-neutral: #4A0D1B !important;
+  --rcx-color-surface-hover: #4A0D1B !important;
+  --rcx-color-surface-selected: #7A1A2E !important;
+  --rcx-color-font-default: #F7F5F3 !important;
+  --rcx-color-font-titles-labels: #FFFFFF !important;
+  --rcx-color-font-secondary-info: #E8B4B0 !important;
+  --rcx-color-font-hint: #E8B4B0 !important;
+  --rcx-color-font-info: #E8B4B0 !important;
+  --rcx-color-stroke-extra-light: #8A7F83 !important;
+  --rcx-color-stroke-light: #8A7F83 !important;
+  --rcx-color-stroke-highlight: #E8B4B0 !important;
+  --primary-action-color: #E8B4B0 !important;
+}
+
+
+/* Rocket.Chat uses a separate, always-dark sidebar palette. */
+
+.rcx-sidebar--main, .rcx-sidebar-rail, .rcx-sidepanel, .rcx-navbar {
+  --rcx-color-surface-light: #4A0D1B !important;
+  --rcx-color-surface-tint: #4A0D1B !important;
+  --rcx-color-surface-room: #1A1A1A !important;
+  --rcx-color-surface-neutral: #4A0D1B !important;
+  --rcx-color-surface-hover: #7A1A2E !important;
+  --rcx-color-surface-selected: #7A1A2E !important;
+  --rcx-color-font-default: #F7F5F3 !important;
+  --rcx-color-font-titles-labels: #FFFFFF !important;
+  --rcx-color-font-secondary-info: #E8B4B0 !important;
+  --rcx-color-font-hint: #E8B4B0 !important;
+  --rcx-color-font-info: #E8B4B0 !important;
+  --rcx-color-stroke-extra-light: #8A7F83 !important;
+  --rcx-color-stroke-light: #8A7F83 !important;
+  --rcx-color-stroke-highlight: #E8B4B0 !important;
+  --primary-action-color: #E8B4B0 !important;
+  --rcx-color-surface-sidebar: #4A0D1B !important;
+  --sidebar-background: #4A0D1B !important;
+}
+
+
+/* Keep native status colors, high-contrast content, and user font sizes. */
+
+/* Light mode only: ivory surfaces with readable navigation controls. */
+:root:has(#main-palette-light),
+:root:has(#main-palette-light) :is(.rcx-content--main, .rcx-tile, .rcx-sidebar--main, .rcx-sidebar-rail, .rcx-sidepanel, .rcx-navbar) {
+  --rcx-color-surface-light: #F7F5F3 !important;
+  --rcx-color-surface-tint: #F7F5F3 !important;
+  --rcx-color-surface-room: #F7F5F3 !important;
+  --rcx-color-surface-sidebar: #F7F5F3 !important;
+  --sidebar-background: #F7F5F3 !important;
+  --rcx-color-surface-neutral: #EEE8E5 !important;
+  --rcx-color-surface-hover: #EEE8E5 !important;
+  --rcx-color-surface-selected: #F2C4C0 !important;
+  --rcx-color-font-default: #1A1A1A !important;
+  --rcx-color-font-titles-labels: #4A0D1B !important;
+  --rcx-color-font-secondary-info: #655B5E !important;
+  --rcx-color-font-hint: #655B5E !important;
+  --rcx-color-font-info: #7A1A2E !important;
+  --rcx-color-button-font-on-secondary: #1A1A1A !important;
+  --rcx-color-stroke-extra-light: #DCD3D3 !important;
+  --rcx-color-stroke-light: #DCD3D3 !important;
+  --rcx-color-stroke-highlight: #A71D31 !important;
+  --primary-action-color: #7A1A2E !important;
+}
+
+/* White conversation surfaces; keep the navigation tone separate. */
+:root:has(#main-palette-light) .rcx-content--main {
+  --rcx-color-surface-light: #FFFFFF !important;
+  --rcx-color-surface-room: #FFFFFF !important;
+}
+
+/* Separate navigation from the conversation using the message-hover tone. */
+:root:has(#main-palette-light) :is(.rcx-sidebar--main, .rcx-sidebar-rail, .rcx-navbar) {
+  --rcx-color-surface-light: #EEE8E5 !important;
+  --rcx-color-surface-tint: #EEE8E5 !important;
+  --rcx-color-surface-room: #EEE8E5 !important;
+  --rcx-color-surface-sidebar: #EEE8E5 !important;
+  --sidebar-background: #EEE8E5 !important;
+}
+
+:root:has(#main-palette-light) .rcx-navbar input {
+  color: #1A1A1A !important;
+}
+
+:root:has(#main-palette-light) .rcx-navbar input::placeholder {
+  color: #655B5E !important;
+  opacity: 1;
+}
+
+:root:has(#main-palette-light) .rcx-sidebar-footer__content :is(a, div) {
+  color: #655B5E !important;
+}
+
+/* chain-it-chat:end */

@@ -92,6 +92,7 @@ export async function collectAttachments({ api, origin, messages, currentId, exc
   const missing = [];
   let total = 0;
   const refs = new Map();
+  const filesByContent = new Map();
   for (const message of messages) {
     if (!FILE_ID.test(String(message?._id ?? ''))) continue;
     for (const ref of attachmentRefs(message, origin)) {
@@ -124,11 +125,22 @@ export async function collectAttachments({ api, origin, messages, currentId, exc
       if (actual !== stored.name || !Number.isSafeInteger(stored.size) || stored.size <= 0 || stored.size > maxFileBytes) throw new Error('cache');
       if (total + stored.size > maxTotalBytes) { missing.push(skipped(ref.name, 'total_too_large')); continue; }
       total += stored.size;
-      files.push({ path: `${containerBase}/${actual}`, name: actual, mime, size: stored.size, fileId: ref.fileId,
-        messageId: ref.messageId, messageIds: ref.messageIds, origin: ref.origin, cached });
+      const file = { path: `${containerBase}/${actual}`, name: actual, mime, size: stored.size, fileId: ref.fileId,
+        messageId: ref.messageId, messageIds: ref.messageIds, origin: ref.origin, cached };
+      files.push(file);
+      // Fingerprints describe content only; upload IDs remain the storage identity.
+      if (typeof stored.sha256 === 'string' && /^[a-f0-9]{64}$/.test(stored.sha256)) {
+        const fingerprint = `${stored.size}:${stored.sha256}`;
+        if (!filesByContent.has(fingerprint)) filesByContent.set(fingerprint, []);
+        filesByContent.get(fingerprint).push(file);
+      }
     } catch {
       missing.push(skipped(ref.name, 'download_failed'));
     }
+  }
+  for (const group of filesByContent.values()) {
+    if (group.length < 2) continue;
+    for (const file of group) file.identicalToFileIds = group.filter((other) => other !== file).map((other) => other.fileId);
   }
   return { files, skipped: missing.slice(0, 8) };
 }

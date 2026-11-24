@@ -19,17 +19,21 @@ def production_paths(root):
         ".dockerignore", "Dockerfile", "compose.yaml", "browser-config.json",
         "prepare-skills.py",
     }
-    for name in filter(None, tracked):
-        path = Path(name)
+    for source in filter(None, tracked):
+        try:
+            path = Path(source).relative_to("bot")
+        except ValueError:
+            continue
+        name = path.as_posix()
         if len(path.parts) == 1 and path.suffix == ".mjs" and not name.endswith(".test.mjs"):
-            paths[name] = "bridge/" + name
+            paths[source] = "bridge/" + name
         elif name == "homelab-bot.service":
-            paths[name] = "@unit"
+            paths[source] = "@unit"
         elif path.parts[0] == "isolation" and not name.endswith(".test.mjs"):
             if len(path.parts) == 2 and (path.suffix == ".mjs" or path.name in isolation_files):
-                paths[name] = name
+                paths[source] = name
             elif len(path.parts) == 4 and path.parts[1:3] == ("bot-skills", "rocket-room") and path.name in {"SKILL.md", "room.mjs"}:
-                paths[name] = name
+                paths[source] = name
     return dict(sorted(paths.items()))
 
 
@@ -58,7 +62,7 @@ def main():
     args = parser.parse_args()
     if args.host.startswith("-") or any(c.isspace() for c in args.host):
         parser.error("Invalid SSH host")
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     status = subprocess.check_output([
         "git", "-C", str(root), "status", "--porcelain", "--untracked-files=normal",
     ])
