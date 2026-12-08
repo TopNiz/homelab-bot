@@ -10,7 +10,7 @@
     },
     "name": "Pi Session Reset",
     "nameSlug": "pi-session-reset",
-    "classFile": "PiSessionResetApp.ts",
+    "classFile": "PiSessionResetApp.js",
     "description": "Registers the room-scoped new-bot-session command for the Pi listener.",
     "implements": [],
     "permissions": [
