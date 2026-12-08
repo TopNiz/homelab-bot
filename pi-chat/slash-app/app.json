@@ -1,0 +1,24 @@
+{
+    "id": "192680a1-2db1-44ed-ace5-18188a11b581",
+    "version": "1.0.0",
+    "requiredApiVersion": "^1.44.0",
+    "iconFile": "icon.svg",
+    "author": {
+        "name": "Home Lab",
+        "homepage": "https://github.com/TopNiz/homelab-bot",
+        "support": "https://github.com/TopNiz/homelab-bot/issues"
+    },
+    "name": "Pi Session Reset",
+    "nameSlug": "pi-session-reset",
+    "classFile": "PiSessionResetApp.ts",
+    "description": "Registers the room-scoped new-bot-session command for the Pi listener.",
+    "implements": [],
+    "permissions": [
+        { "name": "slashcommand" },
+        { "name": "api" },
+        { "name": "persistence" },
+        { "name": "room.read" },
+        { "name": "user.read" },
+        { "name": "message.write" }
+    ]
+}

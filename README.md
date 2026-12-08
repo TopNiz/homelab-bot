@@ -9,7 +9,8 @@ The goal is to keep customization decisions and source under version control, re
 | Folder | Purpose |
 | --- | --- |
 | [`design/`](design/README.md) | Chain-IT design considerations, theme behavior, and design change procedures |
-| [`bot/`](bot/README.md) | Bot source, tests, isolation definitions, and deployment documentation |
+| [`bot/`](bot/README.md) | Botty source, tests, isolation definitions, and deployment documentation |
+| [`pi-chat/`](pi-chat/README.md) | Separate Rocket.Chat Pi listener, per-room sessions, and native reset command |
 
 The GitHub repository retains its existing name, `TopNiz/homelab-bot`. The local working copy and the Home Lab symbolic link are unchanged.
 
