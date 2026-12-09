@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zipfile
 
-from bot import Listener, Store, addressed, assistant_text, scope_key
+from bot import PRESENCE_LEASE, Listener, Presence, ProtocolError, Store, addressed, assistant_text, scope_key
 
 BOT = 'bot'
 ALICE = 'alice'
@@ -138,6 +138,77 @@ class Flow(unittest.TestCase):
         self.listener.reset({'room': 'dm', 'sender': BOB, 'id': 'denied'}, self.api.rooms())
         self.send('dm', 'two', 'AFTER')
         self.assertEqual(self.api.replies[-1], ('dm', 'BEFORE|AFTER'))
+
+
+class SocketDouble:
+    def __init__(self, inbound, tick):
+        self.inbound = iter(inbound)
+        self.sent = []
+        self.tick = tick
+
+    def send(self, raw):
+        self.sent.append(json.loads(raw))
+
+    def recv(self):
+        self.tick()
+        message = next(self.inbound, None)
+        if message is None:
+            raise TimeoutError()
+        return json.dumps(message)
+
+
+class PresenceHealth(unittest.TestCase):
+    def setUp(self):
+        self.now = 1
+        api = FakeApi()
+        api.headers = {'X-Auth-Token': 'simulation'}
+        self.presence = Presence(api, clock=lambda: self.now)
+
+    def tick(self):
+        self.now += 3
+
+    def test_ready_status_expires_after_a_stalled_listener(self):
+        self.assertFalse(self.presence.ready())
+        self.presence.update(True)
+        self.assertTrue(self.presence.ready())
+        self.now += PRESENCE_LEASE
+        self.assertFalse(self.presence.ready())
+        self.presence.update(True)
+        self.presence.update(False)
+        self.assertFalse(self.presence.ready())
+
+    def test_authenticated_ddp_session_answers_server_ping(self):
+        self.presence.update(True)
+        socket = SocketDouble([{'msg': 'connected'}, {'msg': 'ping', 'id': 'server'},
+                               {'msg': 'result', 'id': 'presence-login', 'result': {'id': BOT}}], self.tick)
+        self.presence._connect_session(socket, TimeoutError)
+        self.assertEqual(socket.sent[0]['msg'], 'connect')
+        self.assertEqual(socket.sent[1]['method'], 'login')
+        self.assertEqual(socket.sent[-1], {'msg': 'pong', 'id': 'server'})
+
+    def test_wrong_identity_cannot_establish_presence(self):
+        self.presence.update(True)
+        socket = SocketDouble([{'msg': 'connected'},
+                               {'msg': 'result', 'id': 'presence-login', 'result': {'id': ALICE}}], self.tick)
+        with self.assertRaises(ProtocolError):
+            self.presence._connect_session(socket, TimeoutError)
+
+    def test_unresponsive_socket_is_abandoned(self):
+        self.presence.update(True)
+        socket = SocketDouble([], self.tick)
+        with self.assertRaises(ProtocolError):
+            self.presence._heartbeat(socket, TimeoutError)
+        self.assertEqual(socket.sent[0]['msg'], 'ping')
+
+    def test_unhealthy_listener_ends_heartbeat(self):
+        self.presence.update(True)
+
+        def fail():
+            self.presence.update(False)
+
+        socket = SocketDouble([], fail)
+        self.presence._heartbeat(socket, TimeoutError)
+        self.assertFalse(self.presence.ready())
 
 
 class Packaging(unittest.TestCase):

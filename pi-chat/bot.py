@@ -23,6 +23,7 @@ FAMILIES = {'c': 'channels', 'p': 'groups', 'd': 'im'}
 MAX_MEMBERS = 1000
 PAGE = 50
 REPLY_LIMIT = 4000
+PRESENCE_LEASE = 180
 
 
 class ProtocolError(Exception):
@@ -145,6 +146,99 @@ class Api:
         self.request(self.command_path, data={'room': rid, 'id': event_id}, headers=self.headers)
 
 
+class Presence:
+    """Keep one connection-driven presence session only while the listener is ready."""
+
+    def __init__(self, api, clock=time.monotonic):
+        self.api = api
+        self.clock = clock
+        self.ready_until = 0
+
+    def update(self, ready):
+        self.ready_until = self.clock() + PRESENCE_LEASE if ready else 0
+
+    def ready(self):
+        return self.ready_until > self.clock()
+
+    def _send(self, ws, **message):
+        ws.send(json.dumps(message))
+
+    def _receive(self, ws, timeout_error):
+        try:
+            raw = ws.recv()
+        except timeout_error:
+            return {}
+        if not raw:
+            raise ProtocolError('presence socket closed')
+        message = json.loads(raw)
+        if message.get('msg') == 'ping':
+            args = {'id': message['id']} if 'id' in message else {}
+            self._send(ws, msg='pong', **args)
+        return message
+
+    def _wait(self, ws, timeout_error, predicate):
+        deadline = self.clock() + 10
+        while self.ready() and self.clock() < deadline:
+            message = self._receive(ws, timeout_error)
+            if message.get('msg') == 'failed':
+                break
+            if predicate(message):
+                return message
+        raise ProtocolError('presence handshake did not finish')
+
+    def _connect_session(self, ws, timeout_error):
+        self._send(ws, msg='connect', version='1', support=['1'])
+        self._wait(ws, timeout_error, lambda m: m.get('msg') == 'connected')
+        self._send(ws, msg='method', method='login', id='presence-login',
+                   params=[{'resume': self.api.headers['X-Auth-Token']}])
+        result = self._wait(ws, timeout_error, lambda m: m.get('msg') == 'result' and m.get('id') == 'presence-login')
+        if result.get('error') or (result.get('result') or {}).get('id') != self.api.user_id:
+            raise ProtocolError('presence authentication failed')
+
+    def _heartbeat(self, ws, timeout_error):
+        next_ping = self.clock() + 15
+        pending = None
+        deadline = None
+        while self.ready():
+            now = self.clock()
+            if pending is None and now >= next_ping:
+                pending = uuid.uuid4().hex
+                deadline = now + 30
+                self._send(ws, msg='ping', id=pending)
+            if pending is not None and now >= deadline:
+                raise ProtocolError('presence heartbeat expired')
+            message = self._receive(ws, timeout_error)
+            if pending is not None and message.get('msg') == 'pong' and message.get('id') == pending:
+                pending = None
+                next_ping = self.clock() + 15
+
+    def start(self):
+        import websocket
+
+        def run():
+            url = 'wss://' + self.api.base.removeprefix('https://') + '/websocket'
+            host = urllib.parse.urlsplit(self.api.base).hostname
+            while True:
+                if self.ready():
+                    ws = None
+                    try:
+                        ws = websocket.create_connection(url, timeout=3, origin=self.api.base, http_no_proxy=[host])
+                        self._connect_session(ws, websocket.WebSocketTimeoutException)
+                        self._heartbeat(ws, websocket.WebSocketTimeoutException)
+                    except Exception as error:
+                        if self.ready():
+                            LOG.warning('Presence session failed: %s', type(error).__name__)
+                    finally:
+                        if ws is not None:
+                            try:
+                                ws.close(timeout=2)
+                            except Exception:
+                                pass
+                time.sleep(2)
+
+        threading.Thread(target=run, daemon=True, name='rocket-presence').start()
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -203,6 +297,20 @@ class Pi:
     def __init__(self, binary, cwd, provider=None, model=None):
         self.binary, self.cwd, self.provider, self.model = binary, cwd, provider, model
 
+    def _env(self):
+        return {key: value for key, value in os.environ.items() if not key.startswith('RC_')}
+
+    def auth_ready(self):
+        if not self.provider:
+            return False
+        try:
+            result = subprocess.run([self.binary, 'auth', 'check', '--provider', self.provider, '--no-refresh'],
+                                    cwd=self.cwd, env=self._env(), stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+            return result.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
     def ask(self, directory, prompt):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         args = [self.binary, '--mode', 'rpc', '--session-dir', str(directory), '--continue',
@@ -212,8 +320,7 @@ class Pi:
             args += ['--provider', self.provider]
         if self.model:
             args += ['--model', self.model]
-        env = {key: value for key, value in os.environ.items() if not key.startswith('RC_')}
-        proc = subprocess.Popen(args, cwd=self.cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(args, cwd=self.cwd, env=self._env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         records = queue.Queue()
 
         def read():
@@ -279,6 +386,7 @@ class Listener:
         self.api, self.store, self.pi = api, store, pi
         self.born = utc_now()
         self.cursors = {}
+        self.provider_ready = False
 
     def process(self, rid, kind, message):
         mid, stamp = message.get('_id'), message.get('ts')
@@ -302,8 +410,10 @@ class Listener:
         try:
             answer = self.pi.ask(directory, json.dumps({'sender': name, 'message': message['msg']}, ensure_ascii=False))
         except Exception as error:
+            self.provider_ready = False
             LOG.warning('Pi generation failed: %s', type(error).__name__)
             return
+        self.provider_ready = bool(answer)
         if not answer or self.api.rooms().get(rid) != kind:
             return
         current_members = self.api.members(rid, kind)
@@ -332,6 +442,7 @@ class Listener:
         self.store.drop_unjoined(rooms)
         self.cursors = {rid: cursor for rid, cursor in self.cursors.items() if rid in rooms}
         events = {rid: [] for rid in rooms}
+        api_ready = True
         try:
             for request in self.api.resets():
                 if request['room'] in events:
@@ -339,6 +450,7 @@ class Listener:
                 else:
                     self.api.ack_reset(request['room'], request['id'])
         except Exception as error:
+            api_ready = False
             LOG.warning('Slash command check failed: %s', type(error).__name__)
         for rid, kind in rooms.items():
             try:
@@ -352,7 +464,9 @@ class Listener:
                         self.process(rid, kind, item)
                 self.cursors[rid] = latest
             except Exception as error:
+                api_ready = False
                 LOG.warning('Room check failed: %s', type(error).__name__)
+        return api_ready
 
 
 def main():
@@ -377,11 +491,15 @@ def main():
     pi = Pi(args.pi_bin, Path(__file__).parent, os.environ.get('PI_PROVIDER'), os.environ.get('PI_MODEL'))
     listener = Listener(api, store, pi)
     store.prune(listener.born)
+    listener.provider_ready = pi.auth_ready()
+    presence = Presence(api)
+    presence.start()
     LOG.info('Listener started')
     while True:
         try:
-            listener.step()
+            presence.update(listener.step() and listener.provider_ready)
         except Exception as error:
+            presence.update(False)
             LOG.warning('Workspace check failed: %s', type(error).__name__)
         time.sleep(4)
 

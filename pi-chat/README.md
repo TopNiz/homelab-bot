@@ -25,6 +25,12 @@ Run `/new-bot-session` in a room that includes the bot. Rocket.Chat runs the com
 
 The listener resets the active session for that room only. In a shared room, the reset affects everyone in the room. The next accepted message starts a new Pi session. Previous session files remain on disk. The bot does not expose them through chat. Session recall, manual compaction, and retention controls are out of scope.
 
+## Online status and listener health
+
+The listener opens an authenticated Rocket.Chat WebSocket after a successful poll and a Pi credential check. Rocket.Chat shows the bot as online while that connection is live. The listener does not set a permanent status. If it stops, loses the connection, or stops making progress, Rocket.Chat shows it as offline after detecting the disconnect. A failed room poll or Pi reply also makes the listener disconnect. A later successful Pi reply can restore readiness after a model failure.
+
+The green dot is not a continuous test of the AI provider. The listener does not send periodic model prompts. Another client signed in as the bot can affect its status independently.
+
 ## Deployment and test plan
 
 1. Review and test source in this repository. Commit and push, then verify the exact GitHub commit before deploying it.
@@ -32,4 +38,4 @@ The listener resets the active session for that room only. In a shared room, the
 3. Deploy the reviewed listener and slash-command integration. Restart only `rocket-chat-pi-bot.service`.
 4. Check service health and the slash-command registration. Exercise routing, persistence, reset, and room isolation in automated tests. For live message tests, use a separate authorized Rocket.Chat account and a private DM or test room. Do not post test messages in `#general`.
 
-From `pi-chat/`, run `python3 -B -m unittest -v`. The listener uses only Python's standard library. The slash-command tests and packager use Bun to compile the App to CommonJS. Run `python3 -B slash-app/package_app.py > /path/to/pi-session-reset.zip` to build the private Apps-Engine package. Install it through Rocket.Chat app administration. The listener takes the existing `RC_URL`, `RC_USER_ID`, `RC_AUTH_TOKEN`, `PI_PROVIDER`, and `PI_MODEL` environment settings. Set `RC_RESET_PATH=/api/apps/public/192680a1-2db1-44ed-ace5-18188a11b581/resets` and use `--pi-bin` to select the installed Pi executable. `--check` verifies live API access without posting a message or starting a model run.
+From `pi-chat/`, run `python3 -B -m unittest -v`. The listener uses Python's standard library for messaging and the server's existing `websocket-client` package for presence. The slash-command tests and packager use Bun to compile the App to CommonJS. Run `python3 -B slash-app/package_app.py > /path/to/pi-session-reset.zip` to build the private Apps-Engine package. Install it through Rocket.Chat app administration. The listener takes the existing `RC_URL`, `RC_USER_ID`, `RC_AUTH_TOKEN`, `PI_PROVIDER`, and `PI_MODEL` environment settings. Set `RC_RESET_PATH=/api/apps/public/192680a1-2db1-44ed-ace5-18188a11b581/resets` and use `--pi-bin` to select the installed Pi executable. `--check` verifies live API access without posting a message or starting a model run.
